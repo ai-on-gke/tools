@@ -188,13 +188,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 	defer startupScriptFile.Close()
 	defer os.Remove(startupScriptFile.Name())
 
-	preloadDiskWorkflow := daisy.New()
-	preloadDiskWorkflow.Name = req.JobName
-	preloadDiskWorkflow.Project = req.ProjectName
-	preloadDiskWorkflow.Zone = req.Zone
-	preloadDiskWorkflow.GCSPath = req.GCSPath
-	preloadDiskWorkflow.OAuthPath = req.GCPOAuth
-	preloadDiskWorkflow.DefaultTimeout = req.Timeout.String()
+	preloadDiskWorkflow := newWorkflow(req)
 	preloadDiskWorkflow.Sources = map[string]string{
 		"startup.sh": startupScriptFile.Name(),
 	}
@@ -330,13 +324,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 	defer startupScriptFile.Close()
 	defer os.Remove(startupScriptFile.Name())
 
-	verifyDiskWorkflow := daisy.New()
-	verifyDiskWorkflow.Name = req.JobName
-	verifyDiskWorkflow.Project = req.ProjectName
-	verifyDiskWorkflow.Zone = req.Zone
-	verifyDiskWorkflow.GCSPath = req.GCSPath
-	verifyDiskWorkflow.OAuthPath = req.GCPOAuth
-	verifyDiskWorkflow.DefaultTimeout = req.Timeout.String()
+	verifyDiskWorkflow := newWorkflow(req)
 	verifyDiskWorkflow.Sources = map[string]string{
 		"verify.sh": startupScriptFile.Name(),
 	}
@@ -432,6 +420,17 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 	}
 
 	return run(ctx, verifyDiskWorkflow)
+}
+
+func newWorkflow(req Request) *daisy.Workflow {
+	workflow := daisy.New()
+	workflow.Name = req.JobName
+	workflow.Project = req.ProjectName
+	workflow.Zone = req.Zone
+	workflow.GCSPath = req.GCSPath
+	workflow.OAuthPath = req.GCPOAuth
+	workflow.DefaultTimeout = req.Timeout.String()
+	return workflow
 }
 
 func run(ctx context.Context, w *daisy.Workflow) error {
