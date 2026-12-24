@@ -216,7 +216,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 		"create-instance": {
 			CreateInstances: &daisy.CreateInstances{
 				Instances: []*daisy.Instance{
-					&daisy.Instance{
+					{
 						InstanceBase: daisy.InstanceBase{
 							Resource: daisy.Resource{
 								ExactName: true,
@@ -227,7 +227,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 							Name:        fmt.Sprintf("%s-instance", req.JobName),
 							MachineType: fmt.Sprintf("zones/%s/machineTypes/%s", req.Zone, req.MachineType),
 							ServiceAccounts: []*compute.ServiceAccount{
-								&compute.ServiceAccount{
+								{
 									Email: req.ServiceAccount,
 									Scopes: []string{
 										"https://www.googleapis.com/auth/cloud-platform",
@@ -241,7 +241,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 								},
 							},
 							Disks: []*compute.AttachedDisk{
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       true,
 									Type:       "PERSISTENT",
@@ -253,7 +253,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 										SourceImage: "projects/debian-cloud/global/images/family/debian-12",
 									},
 								},
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       false,
 									DiskSizeGb: req.DiskSizeGB,
@@ -292,7 +292,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 		"create-image": {
 			CreateImages: &daisy.CreateImages{
 				Images: []*daisy.Image{
-					&daisy.Image{
+					{
 						ImageBase: daisy.ImageBase{
 							Resource: daisy.Resource{
 								NoCleanup: true,
@@ -360,7 +360,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 		"create-instance": {
 			CreateInstances: &daisy.CreateInstances{
 				Instances: []*daisy.Instance{
-					&daisy.Instance{
+					{
 						InstanceBase: daisy.InstanceBase{
 							Resource: daisy.Resource{
 								ExactName: true,
@@ -377,7 +377,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 								},
 							},
 							Disks: []*compute.AttachedDisk{
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       true,
 									Type:       "PERSISTENT",
@@ -389,7 +389,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 										SourceImage: "projects/debian-cloud/global/images/family/debian-12",
 									},
 								},
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       false,
 									DiskSizeGb: req.DiskSizeGB,
