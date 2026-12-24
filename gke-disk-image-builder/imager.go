@@ -17,8 +17,8 @@ package imager
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -31,6 +31,13 @@ import (
 
 const (
 	deviceName = "secondary-disk-image-disk"
+)
+
+var (
+	//go:embed script/startup.sh
+	startupScriptTemplate []byte
+	//go:embed script/verify.sh
+	verifyScriptTemplate []byte
 )
 
 // ImagePullAuthMechanism declares the contract on how to convert a struct into a string that is
@@ -119,12 +126,7 @@ func buildDiskStartupScript(req Request) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to create a tmp file, err: %v", err)
 	}
-	startupScriptTemplate, err := os.Open("./script/startup.sh")
-	if err != nil {
-		return nil, fmt.Errorf("unable to open the startup template file, err: %v", err)
-	}
-	defer startupScriptTemplate.Close()
-	if _, err = io.Copy(concreteStartupScript, startupScriptTemplate); err != nil {
+	if _, err = concreteStartupScript.Write(startupScriptTemplate); err != nil {
 		return nil, fmt.Errorf("unable to create the concrete startup file suceesfully, err: %v", err)
 	}
 	quoted := make([]string, 0, len(req.ContainerImages))
@@ -146,12 +148,7 @@ func verifyDiskStartupScript(req Request) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to create a tmp file, err: %v", err)
 	}
-	verifyDiskStartupScriptTemplate, err := os.Open("./script/verify.sh")
-	if err != nil {
-		return nil, fmt.Errorf("unable to open the startup template file, err: %v", err)
-	}
-	defer verifyDiskStartupScriptTemplate.Close()
-	if _, err = io.Copy(verifyDiskStartupScript, verifyDiskStartupScriptTemplate); err != nil {
+	if _, err = verifyDiskStartupScript.Write(verifyScriptTemplate); err != nil {
 		return nil, fmt.Errorf("unable to create the verify disk startup file suceesfully, err: %v", err)
 	}
 
