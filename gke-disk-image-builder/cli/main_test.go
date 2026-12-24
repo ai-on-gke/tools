@@ -14,7 +14,7 @@ func TestContainerImageRegex(t *testing.T) {
 		{"docker.io/library/nginx@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", true},
 		{"my-registry.local:5000/my-image:latest", true},
 		{"gcr.io/test-project/test-image:v1-alpha_beta", true},
-		
+
 		// Invalid images (should fail validation)
 		{"ubuntu:latest;id>/tmp/PWNED;#", false},
 		{"ubuntu:latest\n/bin/sh", false},

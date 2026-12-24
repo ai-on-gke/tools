@@ -43,7 +43,7 @@ func (s *stringSlice) Set(value string) error {
 var (
 	gcpResourceNameRegex = regexp.MustCompile("^[a-z]([-a-z0-9]*[a-z0-9])?$")
 	k8sNamespaceRegex    = regexp.MustCompile("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
-	containerImageRegex = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9._/-]*[a-z0-9])?(:[A-Za-z0-9._-]{1,128})?(@sha256:[a-f0-9]{64})?$`)
+	containerImageRegex  = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9._/-]*[a-z0-9])?(:[A-Za-z0-9._-]{1,128})?(@sha256:[a-f0-9]{64})?$`)
 )
 
 func main() {

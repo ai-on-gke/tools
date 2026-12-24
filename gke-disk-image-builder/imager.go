@@ -17,8 +17,8 @@ package imager
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -31,6 +31,13 @@ import (
 
 const (
 	deviceName = "secondary-disk-image-disk"
+)
+
+var (
+	//go:embed script/startup.sh
+	startupScriptTemplate []byte
+	//go:embed script/verify.sh
+	verifyScriptTemplate []byte
 )
 
 // ImagePullAuthMechanism declares the contract on how to convert a struct into a string that is
@@ -119,12 +126,7 @@ func buildDiskStartupScript(req Request) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to create a tmp file, err: %v", err)
 	}
-	startupScriptTemplate, err := os.Open("./script/startup.sh")
-	if err != nil {
-		return nil, fmt.Errorf("unable to open the startup template file, err: %v", err)
-	}
-	defer startupScriptTemplate.Close()
-	if _, err = io.Copy(concreteStartupScript, startupScriptTemplate); err != nil {
+	if _, err = concreteStartupScript.Write(startupScriptTemplate); err != nil {
 		return nil, fmt.Errorf("unable to create the concrete startup file suceesfully, err: %v", err)
 	}
 	quoted := make([]string, 0, len(req.ContainerImages))
@@ -146,12 +148,7 @@ func verifyDiskStartupScript(req Request) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to create a tmp file, err: %v", err)
 	}
-	verifyDiskStartupScriptTemplate, err := os.Open("./script/verify.sh")
-	if err != nil {
-		return nil, fmt.Errorf("unable to open the startup template file, err: %v", err)
-	}
-	defer verifyDiskStartupScriptTemplate.Close()
-	if _, err = io.Copy(verifyDiskStartupScript, verifyDiskStartupScriptTemplate); err != nil {
+	if _, err = verifyDiskStartupScript.Write(verifyScriptTemplate); err != nil {
 		return nil, fmt.Errorf("unable to create the verify disk startup file suceesfully, err: %v", err)
 	}
 
@@ -181,20 +178,15 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 	if err != nil {
 		return err
 	}
+	defer startupScriptFile.Close()
+	defer os.Remove(startupScriptFile.Name())
+
 	imageLabels, err := buildImageLabels(req)
 	if err != nil {
 		return err
 	}
-	defer startupScriptFile.Close()
-	defer os.Remove(startupScriptFile.Name())
 
-	preloadDiskWorkflow := daisy.New()
-	preloadDiskWorkflow.Name = req.JobName
-	preloadDiskWorkflow.Project = req.ProjectName
-	preloadDiskWorkflow.Zone = req.Zone
-	preloadDiskWorkflow.GCSPath = req.GCSPath
-	preloadDiskWorkflow.OAuthPath = req.GCPOAuth
-	preloadDiskWorkflow.DefaultTimeout = req.Timeout.String()
+	preloadDiskWorkflow := newWorkflow(req)
 	preloadDiskWorkflow.Sources = map[string]string{
 		"startup.sh": startupScriptFile.Name(),
 	}
@@ -216,7 +208,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 		"create-instance": {
 			CreateInstances: &daisy.CreateInstances{
 				Instances: []*daisy.Instance{
-					&daisy.Instance{
+					{
 						InstanceBase: daisy.InstanceBase{
 							Resource: daisy.Resource{
 								ExactName: true,
@@ -227,7 +219,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 							Name:        fmt.Sprintf("%s-instance", req.JobName),
 							MachineType: fmt.Sprintf("zones/%s/machineTypes/%s", req.Zone, req.MachineType),
 							ServiceAccounts: []*compute.ServiceAccount{
-								&compute.ServiceAccount{
+								{
 									Email: req.ServiceAccount,
 									Scopes: []string{
 										"https://www.googleapis.com/auth/cloud-platform",
@@ -241,7 +233,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 								},
 							},
 							Disks: []*compute.AttachedDisk{
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       true,
 									Type:       "PERSISTENT",
@@ -250,10 +242,10 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 									InitializeParams: &compute.AttachedDiskInitializeParams{
 										DiskSizeGb:  req.DiskSizeGB,
 										DiskType:    fmt.Sprintf("projects/%s/zones/%s/diskTypes/%s", req.ProjectName, req.Zone, req.DiskType),
-										SourceImage: "projects/debian-cloud/global/images/debian-11-bullseye-v20230912",
+										SourceImage: "projects/debian-cloud/global/images/family/debian-12",
 									},
 								},
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       false,
 									DiskSizeGb: req.DiskSizeGB,
@@ -292,7 +284,7 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 		"create-image": {
 			CreateImages: &daisy.CreateImages{
 				Images: []*daisy.Image{
-					&daisy.Image{
+					{
 						ImageBase: daisy.ImageBase{
 							Resource: daisy.Resource{
 								NoCleanup: true,
@@ -330,13 +322,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 	defer startupScriptFile.Close()
 	defer os.Remove(startupScriptFile.Name())
 
-	verifyDiskWorkflow := daisy.New()
-	verifyDiskWorkflow.Name = req.JobName
-	verifyDiskWorkflow.Project = req.ProjectName
-	verifyDiskWorkflow.Zone = req.Zone
-	verifyDiskWorkflow.GCSPath = req.GCSPath
-	verifyDiskWorkflow.OAuthPath = req.GCPOAuth
-	verifyDiskWorkflow.DefaultTimeout = req.Timeout.String()
+	verifyDiskWorkflow := newWorkflow(req)
 	verifyDiskWorkflow.Sources = map[string]string{
 		"verify.sh": startupScriptFile.Name(),
 	}
@@ -360,7 +346,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 		"create-instance": {
 			CreateInstances: &daisy.CreateInstances{
 				Instances: []*daisy.Instance{
-					&daisy.Instance{
+					{
 						InstanceBase: daisy.InstanceBase{
 							Resource: daisy.Resource{
 								ExactName: true,
@@ -377,7 +363,7 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 								},
 							},
 							Disks: []*compute.AttachedDisk{
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       true,
 									Type:       "PERSISTENT",
@@ -386,10 +372,10 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 									InitializeParams: &compute.AttachedDiskInitializeParams{
 										DiskSizeGb:  req.DiskSizeGB,
 										DiskType:    fmt.Sprintf("projects/%s/zones/%s/diskTypes/%s", req.ProjectName, req.Zone, req.DiskType),
-										SourceImage: "projects/debian-cloud/global/images/debian-11-bullseye-v20230912",
+										SourceImage: "projects/debian-cloud/global/images/family/debian-12",
 									},
 								},
-								&compute.AttachedDisk{
+								{
 									AutoDelete: true,
 									Boot:       false,
 									DiskSizeGb: req.DiskSizeGB,
@@ -432,6 +418,17 @@ func VerifyDiskImage(ctx context.Context, req Request) error {
 	}
 
 	return run(ctx, verifyDiskWorkflow)
+}
+
+func newWorkflow(req Request) *daisy.Workflow {
+	workflow := daisy.New()
+	workflow.Name = req.JobName
+	workflow.Project = req.ProjectName
+	workflow.Zone = req.Zone
+	workflow.GCSPath = req.GCSPath
+	workflow.OAuthPath = req.GCPOAuth
+	workflow.DefaultTimeout = req.Timeout.String()
+	return workflow
 }
 
 func run(ctx context.Context, w *daisy.Workflow) error {
