@@ -181,12 +181,13 @@ func GenerateDiskImage(ctx context.Context, req Request) error {
 	if err != nil {
 		return err
 	}
+	defer startupScriptFile.Close()
+	defer os.Remove(startupScriptFile.Name())
+
 	imageLabels, err := buildImageLabels(req)
 	if err != nil {
 		return err
 	}
-	defer startupScriptFile.Close()
-	defer os.Remove(startupScriptFile.Name())
 
 	preloadDiskWorkflow := newWorkflow(req)
 	preloadDiskWorkflow.Sources = map[string]string{
