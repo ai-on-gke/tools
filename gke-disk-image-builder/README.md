@@ -136,6 +136,43 @@ go build -o image-builder ./cli
     --container-image=$IMAGE_NAME
 ```
 
+### Docker
+
+Build the image from this directory:
+
+```shell
+docker build -t gke-disk-image-builder .
+```
+
+The binary is the image entrypoint, so pass the flags directly to `docker run`.
+Mount your credentials file and point `GOOGLE_APPLICATION_CREDENTIALS` to it:
+
+```shell
+docker run --rm \
+    -v $(gcloud info --format='value(config.paths.global_config_dir)')/application_default_credentials.json:/credentials.json:ro \
+    -e GOOGLE_APPLICATION_CREDENTIALS=/credentials.json \
+    gke-disk-image-builder \
+    --project-name=$PROJECT_NAME \
+    --image-name=$IMAGE_NAME \
+    --zone=$ZONE \
+    --gcs-path=gs://$GCS_PATH/ \
+    --disk-size-gb=$DISK_SIZE_GB \
+    --container-image=$CONTAINER_IMAGE
+```
+
+> [!NOTE]
+> The container runs as user `65532`. On Linux, add `--user "$(id -u):$(id -g)"`
+> so it can read the mounted credentials file. The same applies when writing manifests
+> to a mounted directory with `--k8s-manifests-filepath`.
+
+> [!NOTE]
+> <kbd>Ctrl+C</kbd> and `docker stop` make the tool delete the temporary VM and disk before it exits.
+> This usually takes longer than the 10-second default of `docker stop`,
+> so raise the limit when stopping:
+> ```shell
+> docker stop --time=300 $CONTAINER_ID
+> ```
+
 ## Examples
 
 Here are some examples on how to use the tool.
